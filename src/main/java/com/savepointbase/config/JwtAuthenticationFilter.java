@@ -49,16 +49,22 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             return;
         }
 
-        String token = authorizationHeader.substring(7);
+        String token = authorizationHeader.substring(7).trim();
+
+        if (token.isBlank()) {
+            filterChain.doFilter(request, response);
+            return;
+        }
 
         try {
-            UUID userId = jwtService.extractUserId(token);
-
             if (SecurityContextHolder.getContext().getAuthentication() == null) {
+
+                // Extrai o ID e valida a assinatura e a expiração do JWT.
+                UUID userId = jwtService.extractUserId(token);
 
                 User user = userRepository.findById(userId).orElse(null);
 
-                if (user != null && jwtService.isTokenValid(token)) {
+                if (user != null) {
 
                     UsernamePasswordAuthenticationToken authentication =
                             new UsernamePasswordAuthenticationToken(
@@ -78,7 +84,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             }
 
         } catch (Exception exception) {
-            exception.printStackTrace();
+            // Token inválido: a requisição seguirá sem autenticação.
             SecurityContextHolder.clearContext();
         }
 

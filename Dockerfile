@@ -14,7 +14,14 @@ FROM eclipse-temurin:21-jre
 
 WORKDIR /app
 
-COPY --from=build /app/target/*.jar app.jar
+# Cria um usuário sem privilégios administrativos
+RUN groupadd --system app && \
+    useradd --system --gid app --home-dir /app app
+
+COPY --from=build --chown=app:app /app/target/*.jar app.jar
+
+# Executa a aplicação como usuário não-root
+USER app
 
 EXPOSE 8080
 

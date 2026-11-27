@@ -14,6 +14,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
+import jakarta.validation.Valid;
+
 import java.util.UUID;
 
 @RestController
@@ -39,7 +41,7 @@ public class AuthController {
 
     @PostMapping("/exchange")
     public ResponseEntity<AuthResponseDTO> exchangeCode(
-            @RequestBody AuthCodeRequestDTO request
+            @Valid @RequestBody AuthCodeRequestDTO request
     ) {
 
         UUID userId = authCodeService.consumeCode(request.code())

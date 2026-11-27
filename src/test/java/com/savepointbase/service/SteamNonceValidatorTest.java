@@ -6,6 +6,10 @@ import org.junit.jupiter.api.Test;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -29,35 +33,83 @@ class SteamNonceValidatorTest {
 
         String nonce = createNonce(Instant.now());
 
-        boolean firstAttempt = validator.validate(nonce);
-        boolean secondAttempt = validator.validate(nonce);
-
-        assertTrue(firstAttempt,
-                "O primeiro uso do Nonce deveria ser aceito.");
-
-        assertFalse(secondAttempt,
-                "O segundo uso do mesmo Nonce deveria ser rejeitado.");
+        assertTrue(validator.validate(nonce));
+        assertFalse(validator.validate(nonce));
     }
 
     @Test
     void shouldRejectExpiredNonce() {
 
-        Instant expiredTime = Instant.now().minusSeconds(600);
+        String nonce = createNonce(
+                Instant.now().minusSeconds(600)
+        );
 
-        String nonce = createNonce(expiredTime);
-
-        assertFalse(validator.validate(nonce),
-                "Um Nonce expirado deveria ser rejeitado.");
+        assertFalse(validator.validate(nonce));
     }
 
     @Test
     void shouldRejectNonceTooFarInFuture() {
 
-        Instant futureTime = Instant.now().plusSeconds(120);
+        String nonce = createNonce(
+                Instant.now().plusSeconds(120)
+        );
 
-        String nonce = createNonce(futureTime);
+        assertFalse(validator.validate(nonce));
+    }
 
-        assertFalse(validator.validate(nonce),
-                "Um Nonce muito à frente deveria ser rejeitado.");
+    @Test
+    void shouldRejectNullNonce() {
+        assertFalse(validator.validate(null));
+    }
+
+    @Test
+    void shouldRejectBlankNonce() {
+        assertFalse(validator.validate("   "));
+    }
+
+    @Test
+    void shouldRejectShortNonce() {
+        assertFalse(validator.validate("short"));
+    }
+
+    @Test
+    void shouldRejectInvalidTimestamp() {
+
+        String nonce = "invalid-timestamp-test-nonce-123";
+
+        assertFalse(validator.validate(nonce));
+    }
+
+    @Test
+    void shouldAcceptOnlyOneConcurrentAttempt() throws Exception {
+
+        String nonce = createNonce(Instant.now());
+
+        try (ExecutorService executor =
+                     Executors.newFixedThreadPool(2)) {
+
+            CountDownLatch start = new CountDownLatch(1);
+
+            Future<Boolean> first = executor.submit(() -> {
+                start.await();
+                return validator.validate(nonce);
+            });
+
+            Future<Boolean> second = executor.submit(() -> {
+                start.await();
+                return validator.validate(nonce);
+            });
+
+            start.countDown();
+
+            boolean firstResult = first.get();
+            boolean secondResult = second.get();
+
+            assertNotEquals(
+                    firstResult,
+                    secondResult,
+                    "Somente uma tentativa simultânea deve ser aceita."
+            );
+        }
     }
 }

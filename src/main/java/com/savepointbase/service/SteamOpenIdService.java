@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 
 import java.util.ArrayList;
 
@@ -22,26 +23,37 @@ public class SteamOpenIdService {
             MultiValueMap<String, String> params
     ) {
 
-        LinkedMultiValueMap<String, String> verificationParams =
-                new LinkedMultiValueMap<>();
+        if (params == null || params.isEmpty()) {
+            return false;
+        }
 
-        params.forEach((key, values) ->
-                verificationParams.put(key, new ArrayList<>(values))
-        );
+        try {
+            LinkedMultiValueMap<String, String> verificationParams =
+                    new LinkedMultiValueMap<>();
 
-        verificationParams.set(
-                "openid.mode",
-                "check_authentication"
-        );
+            params.forEach((key, values) ->
+                    verificationParams.put(key, new ArrayList<>(values))
+            );
 
-        String response = restClient.post()
-                .uri("https://steamcommunity.com/openid/login")
-                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
-                .body(verificationParams)
-                .retrieve()
-                .body(String.class);
+            verificationParams.set(
+                    "openid.mode",
+                    "check_authentication"
+            );
 
-        return response != null
-                && response.contains("is_valid:true");
+            String response = restClient.post()
+                    .uri("https://steamcommunity.com/openid/login")
+                    .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                    .body(verificationParams)
+                    .retrieve()
+                    .body(String.class);
+
+            return response != null &&
+                    response.lines()
+                            .anyMatch(line -> line.trim().equals("is_valid:true"));
+
+        } catch (RestClientException exception) {
+            // Falha na comunicação: a autenticação não será aceita.
+            return false;
+        }
     }
 }

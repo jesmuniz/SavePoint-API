@@ -8,13 +8,10 @@ import com.savepointbase.service.SteamOpenIdValidator;
 import com.savepointbase.service.SteamNonceValidator;
 import com.savepointbase.service.SteamStateService;
 import com.savepointbase.service.UserService;
-import com.savepointbase.dto.AuthResponseDTO;
-import com.savepointbase.service.JwtService;
 import com.savepointbase.service.AuthCodeService;
 
 import jakarta.servlet.http.HttpSession;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -36,11 +33,7 @@ public class SteamAuthController {
     private final SteamNonceValidator steamNonceValidator;
     private final SteamStateService steamStateService;
     private final UserService userService;
-    private final JwtService jwtService;
     private final AuthCodeService authCodeService;
-
-    @Value("${jwt.expiration}")
-    private long jwtExpiration;
 
     public SteamAuthController(
             SteamAuthConfig steamAuthConfig,
@@ -49,7 +42,6 @@ public class SteamAuthController {
             SteamNonceValidator steamNonceValidator,
             SteamStateService steamStateService,
             UserService userService,
-            JwtService jwtService,
             AuthCodeService authCodeService
     ) {
         this.steamAuthConfig = steamAuthConfig;
@@ -58,7 +50,6 @@ public class SteamAuthController {
         this.steamNonceValidator = steamNonceValidator;
         this.steamStateService = steamStateService;
         this.userService = userService;
-        this.jwtService = jwtService;
         this.authCodeService = authCodeService;
     }
 

@@ -4,6 +4,7 @@ package com.savepointbase.service;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.stereotype.Service;
 
+import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Instant;
@@ -28,8 +29,13 @@ public class SteamStateService {
                 .withoutPadding()
                 .encodeToString(randomBytes);
 
-        session.setAttribute(STATE_ATTRIBUTE, state);
-        session.setAttribute(TIME_ATTRIBUTE, Instant.now().getEpochSecond());
+        synchronized (session) {
+            session.setAttribute(STATE_ATTRIBUTE, state);
+            session.setAttribute(
+                    TIME_ATTRIBUTE,
+                    Instant.now().getEpochSecond()
+            );
+        }
 
         return state;
     }
@@ -39,29 +45,38 @@ public class SteamStateService {
             String receivedState
     ) {
 
-        if (receivedState == null || receivedState.isBlank()) {
+        if (session == null ||
+                receivedState == null ||
+                receivedState.isBlank()) {
             return false;
         }
 
-        String storedState = (String) session.getAttribute(STATE_ATTRIBUTE);
-        Long storedTime = (Long) session.getAttribute(TIME_ATTRIBUTE);
+        synchronized (session) {
 
-        session.removeAttribute(STATE_ATTRIBUTE);
-        session.removeAttribute(TIME_ATTRIBUTE);
+            String storedState =
+                    (String) session.getAttribute(STATE_ATTRIBUTE);
 
-        if (storedState == null || storedTime == null) {
-            return false;
+            Long storedTime =
+                    (Long) session.getAttribute(TIME_ATTRIBUTE);
+
+            // Consome o state antes de validar.
+            session.removeAttribute(STATE_ATTRIBUTE);
+            session.removeAttribute(TIME_ATTRIBUTE);
+
+            if (storedState == null || storedTime == null) {
+                return false;
+            }
+
+            long elapsed = Instant.now().getEpochSecond() - storedTime;
+
+            if (elapsed < 0 || elapsed > EXPIRATION_SECONDS) {
+                return false;
+            }
+
+            return MessageDigest.isEqual(
+                    storedState.getBytes(StandardCharsets.UTF_8),
+                    receivedState.getBytes(StandardCharsets.UTF_8)
+            );
         }
-
-        long elapsed = Instant.now().getEpochSecond() - storedTime;
-
-        if (elapsed < 0 || elapsed > EXPIRATION_SECONDS) {
-            return false;
-        }
-
-        return MessageDigest.isEqual(
-                storedState.getBytes(java.nio.charset.StandardCharsets.UTF_8),
-                receivedState.getBytes(java.nio.charset.StandardCharsets.UTF_8)
-        );
     }
 }
