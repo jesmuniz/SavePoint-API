@@ -53,6 +53,7 @@ public class SecurityConfig {
 
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(
+                                "/",
                                 "/api/health",
                                 "/api/steam/auth/**",
                                 "/api/auth/exchange"
